@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  # TMS Frontend Application
+  travel-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tms-frontend
+    ports:
+      - "3000:80"
+    environment:
+      - NODE_ENV=production
+      - REACT_APP_API_URL=${REACT_APP_API_URL:-http://localhost:8080/api}
+      - REACT_APP_APP_NAME=${REACT_APP_APP_NAME:-Travel Management System}
+    volumes:
+      - ./src:/app/src
+      - /app/node_modules
+    networks:
+      - tms-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Nginx Load Balancer (Optional - for production)
+  nginx-proxy:
+    image: nginx:alpine
+    container_name: tms-nginx-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./ssl:/etc/nginx/ssl
+    depends_on:
+      - travel-frontend
+    networks:
+      - tms-network
+    restart: unless-stopped
+    profiles:
+      - production
+
+networks:
+  tms-network:
+    driver: bridge
+
+volumes:
+  node_modules:
